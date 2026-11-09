@@ -2,6 +2,77 @@
 // Работает в MAIN-мире страницы (content.js — в ISOLATED), поэтому может
 // перехватывать запросы самого плеера. Найденное отдаёт в content.js через postMessage.
 
+// --- Reddit ---
+// Reddit-экстрактор yt-dlp ходит в API Reddit, а его закрывают для многих IP
+// («Your IP address is unable to access the Reddit API»). Плееру API не нужен:
+// ссылка на поток v.redd.it уже лежит в разметке, её и отдаём.
+(function () {
+  if (!/(^|\.)reddit\.com$/i.test(location.hostname)) return;
+
+  const sent = new Map();
+  function send(items) {
+    const fresh = items.filter((it) => !sent.has(it.url));
+    for (const it of fresh) sent.set(it.url, it);
+    if (fresh.length) window.postMessage({ type: "VG_EXTRACTED_STREAMS", items: fresh }, "*");
+  }
+
+  const isVreddit = (u) => /^https:\/\/v\.redd\.it\//i.test(u || "");
+  // Без подписи поток тоже отдаётся, но берём подписанный из плеера, когда он есть.
+  const bareHls = (href) => {
+    const m = /^https:\/\/v\.redd\.it\/([a-z0-9]+)/i.exec(href || "");
+    return m ? `https://v.redd.it/${m[1]}/HLSPlaylist.m3u8` : "";
+  };
+
+  function scan() {
+    const found = new Map(); // post id -> item
+    const add = (post, url, title) => {
+      if (!post || !url || found.has(post)) return;
+      found.set(post, {
+        url,
+        kind: /\.mpd(\?|$)/i.test(url) ? "dash" : "hls",
+        quality: 0,
+        post,
+        filename: (title || "").trim() || `reddit ${post}`,
+      });
+    };
+
+    // Новый Reddit: <shreddit-player src="...HLSPlaylist.m3u8?..." post-id="t3_..." post-title="...">.
+    for (const el of document.querySelectorAll("shreddit-player, shreddit-player-2")) {
+      const src = el.getAttribute("src") || "";
+      if (isVreddit(src)) add(el.getAttribute("post-id"), src, el.getAttribute("post-title"));
+    }
+    // Плеер ещё не создан (видео ниже по ленте): адрес поста указывает на v.redd.it.
+    for (const el of document.querySelectorAll("shreddit-post[content-href]")) {
+      const url = bareHls(el.getAttribute("content-href"));
+      if (url) add(el.getAttribute("id"), url, el.getAttribute("post-title"));
+    }
+    // old.reddit.com: data-hls-url / data-mpd-url у обёртки плеера внутри .thing.
+    for (const el of document.querySelectorAll("[data-hls-url], [data-mpd-url]")) {
+      const url = el.getAttribute("data-hls-url") || el.getAttribute("data-mpd-url");
+      if (!isVreddit(url)) continue;
+      const thing = el.closest(".thing");
+      const post = thing ? thing.getAttribute("data-fullname") : "";
+      const t = thing && thing.querySelector("a.title");
+      add(post, url, t ? t.textContent : document.title);
+    }
+    send([...found.values()]);
+  }
+
+  window.addEventListener("message", (event) => {
+    if (event.source !== window || !event.data || event.data.type !== "VG_HELLO") return;
+    const all = [...sent.values()];
+    if (all.length) window.postMessage({ type: "VG_EXTRACTED_STREAMS", items: all }, "*");
+  });
+
+  // Reddit — одностраничное приложение: посты и плееры появляются без перезагрузки.
+  scan();
+  let timer = null;
+  new MutationObserver(() => {
+    clearTimeout(timer);
+    timer = setTimeout(scan, 700);
+  }).observe(document.documentElement, { childList: true, subtree: true });
+})();
+
 (function () {
   // Плеер HDRezka (CDNPlayer). Зеркал у сайта много, поэтому узнаём его
   // не только по адресу, но и по вызову инициализации плеера в разметке.

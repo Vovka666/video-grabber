@@ -240,6 +240,7 @@ chrome.runtime.onMessage.addListener((msg, sender, sendResponse) => {
             known.source = "extractor";
             known.quality = Number(item.quality) || 0;
             known.translator = item.translator || "";
+            known.post = item.post || "";
             if (item.filename) known.filename = namedFile(item.filename, item.url, item.kind);
           }
           continue;
@@ -257,6 +258,7 @@ chrome.runtime.onMessage.addListener((msg, sender, sendResponse) => {
           source: item.extracted ? "extractor" : "page",
           quality: Number(item.quality) || 0,
           translator: item.translator || "",
+          post: item.post || "",
           poster: item.poster || "",
         });
       }

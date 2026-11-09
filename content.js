@@ -73,6 +73,7 @@ window.addEventListener("message", (event) => {
         filename: str(it.filename, 200),
         quality: Number(it.quality) || 0,
         translator: str(it.translator, 20),
+        post: str(it.post, 20),
         extracted: true,
       }));
     if (!items.length) return;

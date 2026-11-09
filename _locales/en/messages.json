@@ -104,6 +104,7 @@
   "dubFailed":          { "message": "The site gave no links for this dub ($MSG$). Try another one or open it in the player.",
                           "placeholders": { "msg": { "content": "$1" } } },
   "noPlayerStreams":    { "message": "No player links found yet. Reload the page (F5) and open this window again." },
+  "noRedditVideo":      { "message": "No video found for this post. Open the post itself (not the feed) and reload the page (F5)." },
   "downloadFile":       { "message": "Download file" },
   "downloadStream":     { "message": "Download this stream via yt-dlp" },
 

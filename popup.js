@@ -188,6 +188,13 @@ async function loadMedia() {
   }
 }
 
+const isReddit = (url) => /^https?:\/\/([^/]+\.)?reddit\.com\//i.test(url || "");
+// "/r/x/comments/1xrb5y5/..." -> "t3_1xrb5y5" (так пост зовётся в разметке).
+function redditPostId(url) {
+  const m = /\/comments\/([a-z0-9]+)/i.exec(url || "");
+  return m ? `t3_${m[1].toLowerCase()}` : "";
+}
+
 // Лучшая ссылка из конфига плеера с учётом выбранного потолка качества.
 // Прямой mp4 надёжнее потока из кусочков, поэтому при равном качестве берём его.
 async function bestExtracted(format) {
@@ -195,6 +202,12 @@ async function bestExtracted(format) {
   pageMeta = data.meta;
   renderDubs();
   let found = data.media.filter((m) => m.source === "extractor");
+  if (isReddit(currentTab && currentTab.url)) {
+    // В ленте и под постом бывают чужие видео: берём только открытый пост.
+    const post = redditPostId(currentTab.url);
+    found = post ? found.filter((m) => m.post === post) : found.length === 1 ? found : [];
+    return found[0] || null;
+  }
   if (hasDubs()) {
     // Только выбранная озвучка. Нет её ссылок — достаём и ждём.
     found = found.filter((m) => m.translator === dubChoice);
@@ -494,6 +507,9 @@ async function init() {
       enqueue(best.url, format, false, best.filename, best.filename);
     } else if (/rezka/i.test(currentTab.url || "")) {
       setStatus(t("noPlayerStreams"), "err");
+    } else if (isReddit(currentTab.url)) {
+      // yt-dlp с адресом страницы пойдёт в API Reddit и упрётся в блокировку по IP.
+      setStatus(t("noRedditVideo"), "err");
     } else {
       enqueue(currentTab.url, format, false);
     }
